@@ -19,9 +19,10 @@ Portal privado para administración escolar. Esta versión está separada del pr
 
 ## Primer acceso
 
-1. Abre el portal y selecciona **Crear contraseña por primera vez** para robertonicoli89@gmail.com.
-2. Confirma la cuenta desde el correo y luego inicia sesión.
-3. La aplicación comprueba el correo autorizado y las políticas RLS de Supabase vuelven a proteger cada consulta. No se usa una clave administrativa en el navegador.
+1. Abre el portal e ingresa tu correo autorizado: robertonicoli89@gmail.com o marher454@gmail.com.
+2. Si aún no tienes contraseña, selecciona **Crear contraseña por primera vez**, escribe una contraseña propia y revisa tu correo para confirmar la cuenta.
+3. Si ya tenías cuenta pero no recuerdas la contraseña, usa **Olvidé mi contraseña**.
+4. Inicia sesión. La aplicación y las políticas RLS de Supabase limitan el acceso a esos dos correos; no se usa una clave administrativa en el navegador.
 
 Si el correo de confirmación no llega, revisa el correo no deseado y las URL de redirección configuradas en Auth del proyecto Supabase.
 
