@@ -139,11 +139,10 @@ appRoot.addEventListener('input',e=>{
 // Mejoras de interfaz y consulta por año escolar.
 async function studentPhotoUrlV2(path){
  if(!path)return '';
- const signed=await supa.storage.from('student-photos').createSignedUrl(path,1800);
- if(!signed.error&&signed.data?.signedUrl)return signed.data.signedUrl;
  const downloaded=await supa.storage.from('student-photos').download(path);
- if(downloaded.error||!downloaded.data)return '';
- const url=URL.createObjectURL(downloaded.data);state.photoUrl=url;return url;
+ if(!downloaded.error&&downloaded.data){const url=URL.createObjectURL(downloaded.data);state.photoUrl=url;return url;}
+ const signed=await supa.storage.from('student-photos').createSignedUrl(path,1800);
+ return !signed.error&&signed.data?.signedUrl?signed.data.signedUrl:'';
 }
 function closeModalV2(){if(state.photoUrl?.startsWith('blob:'))URL.revokeObjectURL(state.photoUrl);state.photoUrl=null;$('#modal-root').innerHTML='';document.body.classList.remove('modal-open','printing-card');}
 async function studentDetailV2(id){
