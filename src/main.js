@@ -11,7 +11,7 @@ const cash = n => `L ${Number(n || 0).toLocaleString('es-HN',{minimumFractionDig
 const date = x => x ? new Date(`${x}T12:00:00`).toLocaleDateString('es-HN',{day:'2-digit',month:'short',year:'numeric'}) : '—';
 const iso = () => { const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Tegucigalpa',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value])); return parts.year+'-'+parts.month+'-'+parts.day; };
 const uid = () => crypto.randomUUID();
-const state = { page:'inicio', modal:null, yearFilter:null, reportPeriod:'year', reportMonth:String(new Date().getMonth()+1), reportTrimester:'1', reportFrom:'', reportTo:'', enrollmentShowAll:false, enrollmentSearch:'', currentUserEmail:'', authFlow:'', data:{students:[],contacts:[],links:[],enrollments:[],charges:[],payments:[],allocations:[],overrides:[],fees:[],grades:[],years:[],settings:null}, search:'', busy:false, activeStudent:null, receipt:null, photoUrl:null };
+const state = { page:'inicio', modal:null, yearFilter:null, reportPeriod:'year', reportMonth:String(new Date().getMonth()+1), reportTrimester:'1', reportFrom:'', reportTo:'', enrollmentShowAll:false, enrollmentSearch:'', currentUserEmail:'', authFlow:'', loginEmail:'', loginMessage:'', data:{students:[],contacts:[],links:[],enrollments:[],charges:[],payments:[],allocations:[],overrides:[],fees:[],grades:[],years:[],settings:null}, search:'', busy:false, activeStudent:null, receipt:null, photoUrl:null };
 let supa;
 function authFlowFromUrl(){const hash=new URLSearchParams(location.hash.replace(/^#/,'')).get('type'),query=new URLSearchParams(location.search).get('type'),type=hash||query;return type==='invite'||type==='recovery'?type:'';}
 
@@ -25,8 +25,10 @@ async function boot(){
   state.currentUserEmail=session?.user?.email?.toLowerCase()||'';
   if(isAuthorizedEmail(session?.user?.email)){if(state.authFlow)renderPasswordSetup();else{await loadData();render();}} else {if(session)await supa.auth.signOut();renderLogin(state.authFlow?'El enlace ya no está activo. Solicita uno nuevo con “Olvidé mi contraseña”.':'');}
 }
-function renderLogin(message=''){
-  $('#app').innerHTML=`<main class="login-shell"><div class="login-card"><div class="brand-mark">E</div><div class="overline">EDEN BILINGUAL SCHOOL GARDEN</div><h1>Administración escolar</h1><p class="muted">Acceso privado para el equipo autorizado.</p>${message?`<div class="notice">${esc(message)}</div>`:''}<form id="loginForm"><label>Correo autorizado<input name="email" type="email" value="${OWNER_EMAIL}" autocomplete="username" required></label><label>Contraseña<input name="password" type="password" autocomplete="current-password" minlength="8" required></label><button class="btn primary wide">Iniciar sesión</button></form><div class="login-actions"><button class="link" data-action="create-account">Crear contraseña por primera vez</button><button class="link" data-action="reset-password">Olvidé mi contraseña</button></div><div id="loginMessage" class="muted small"></div><p class="login-foot">Portal privado · datos institucionales</p></div></main>`;
+function renderLogin(message=state.loginMessage||''){
+  state.loginMessage=message;
+  const email=state.loginEmail||OWNER_EMAIL;
+  $('#app').innerHTML=`<main class="login-shell"><div class="login-card"><div class="brand-mark">E</div><div class="overline">EDEN BILINGUAL SCHOOL GARDEN</div><h1>Administración escolar</h1><p class="muted">Acceso privado para el equipo autorizado.</p>${message?`<div class="notice">${esc(message)}</div>`:''}<form id="loginForm"><label>Correo autorizado<input name="email" type="email" value="${esc(email)}" autocomplete="username" required></label><label>Contraseña<input name="password" type="password" autocomplete="current-password" minlength="8" required></label><button class="btn primary wide">Iniciar sesión</button></form><div class="login-actions"><button class="link" data-action="create-account">Crear contraseña por primera vez</button><button class="link" data-action="reset-password">Olvidé mi contraseña</button></div><div id="loginMessage" class="${message?'notice':'muted small'}" aria-live="polite">${esc(message)}</div><p class="login-foot">Portal privado · datos institucionales</p></div></main>`;
 }
 function renderPasswordSetup(message=''){
  const title=state.authFlow==='invite'?'Crear contraseña de acceso':'Restablecer contraseña';
@@ -174,17 +176,17 @@ appRoot.addEventListener('click',async e=>{
   if(a==='close')closeModalV2();
   if(a==='backdrop'&&e.target===b)closeModalV2();
   if(a==='create-account'){const email=$('#loginForm [name=email]').value.trim().toLowerCase(),password=$('#loginForm [name=password]').value;if(!isAuthorizedEmail(email))throw new Error('Este correo no tiene autorización para crear acceso.');if(password.length<8)throw new Error('Crea una contraseña de al menos 8 caracteres.');const {error}=await supa.auth.signUp({email,password,options:{emailRedirectTo:location.origin}});if(error)throw error;$('#loginMessage').textContent='Solicitud creada. Revisa el correo para confirmar y después inicia sesión.';}
-  if(a==='reset-password'){const email=$('#loginForm [name=email]').value.trim().toLowerCase();if(!isAuthorizedEmail(email))throw new Error('Este correo no tiene autorización para restablecer acceso.');const {error}=await supa.auth.resetPasswordForEmail(email,{redirectTo:location.origin});if(error)throw error;$('#loginMessage').textContent='Si la cuenta existe, recibirás un enlace para restablecer la contraseña.';}
+  if(a==='reset-password'){const email=$('#loginForm [name=email]').value.trim().toLowerCase();state.loginEmail=email;if(!isAuthorizedEmail(email))throw new Error('Escribe uno de los correos autorizados para enviar el enlace.');const {error}=await supa.auth.resetPasswordForEmail(email,{redirectTo:location.origin});if(error)throw error;renderLogin('Si la cuenta existe, enviamos un enlace de recuperación. Revisa también correo no deseado.');}
   if(a==='new-student')studentForm();if(a==='new-enrollment')enrollmentModalV2();if(a==='new-charge')newChargeModalV2();if(a==='payment')paymentModalV2(b.dataset.id||'');if(a==='detail')await studentDetailV2(b.dataset.id);if(a==='edit-student'){const id=b.dataset.id||state.activeStudent;closeModalV2();studentForm(id);}if(a==='receipt')receipt(b.dataset.id);if(a==='card')await studentCardV2(b.dataset.id);if(a==='delete-student')permanentDelete(b.dataset.id);if(a==='print'||a==='print-report'){window.print();}
   if(a==='save-settings'){await saveSettingsV2();}
- }catch(err){toast(err.message||'No se pudo completar la acción.',true);}
+ }catch(err){const message=err.message||'No se pudo completar la acción.';if($('#loginForm'))renderLogin(message);else toast(message,true);}
 });
 appRoot.addEventListener('submit',async e=>{
  const form=e.target;if(!form.matches('form'))return;e.preventDefault();const submit=$('button[type=submit]',form);if(submit){submit.disabled=true;submit.dataset.original=submit.textContent;submit.textContent='Guardando…';}
- try{if(form.id==='loginForm'){const email=new FormData(form).get('email').trim().toLowerCase();if(!isAuthorizedEmail(email))throw new Error('Este correo no tiene autorización para ingresar.');const {error}=await supa.auth.signInWithPassword({email,password:new FormData(form).get('password')});if(error)throw error;}
+ try{if(form.id==='loginForm'){const email=new FormData(form).get('email').trim().toLowerCase();state.loginEmail=email;if(!isAuthorizedEmail(email))throw new Error('Este correo no tiene autorización para ingresar.');const {error}=await supa.auth.signInWithPassword({email,password:new FormData(form).get('password')});if(error)throw error;}
   if(form.id==='passwordSetupForm'){const fd=new FormData(form),password=String(fd.get('password')||''),confirmation=String(fd.get('confirmation')||'');if(password.length<8)throw new Error('La contraseña debe tener al menos 8 caracteres.');if(password!==confirmation)throw new Error('Las contraseñas no coinciden.');const {error}=await supa.auth.updateUser({password});if(error)throw error;state.authFlow='';history.replaceState(null,'',location.pathname+location.search);await loadData();render();toast('Contraseña guardada. Ya puedes usar el portal.');}
   if(form.id==='studentForm')await submitStudent(form);if(form.id==='enrollmentForm')await submitEnrollmentV2(form);if(form.id==='chargeForm')await submitChargeV2(form);if(form.id==='paymentForm')await submitPaymentV2(form);if(form.id==='deleteForm')await doDelete(form);
- }catch(err){toast(err.message||'Ocurrió un error al guardar.',true);if(submit){submit.disabled=false;submit.textContent=submit.dataset.original||'Guardar';}}
+ }catch(err){const message=err.message||'Ocurrió un error al guardar.';if($('#loginForm'))renderLogin(message);else if($('#passwordSetupForm'))renderPasswordSetup(message);else toast(message,true);if(submit){submit.disabled=false;submit.textContent=submit.dataset.original||'Guardar';}}
 });
 appRoot.addEventListener('change',async e=>{
  const t=e.target;
@@ -478,6 +480,7 @@ appRoot.addEventListener('input',e=>{
  if(t.id==='financeSearch'){applyFinanceFiltersV2();e.stopImmediatePropagation();return;}
  if(t.id==='payAmount'||t.matches('[data-special-charge],[data-special-monthly]')){if(t.matches('[data-special-monthly]'))t.dataset.changed='true';e.stopImmediatePropagation();updatePaymentSummary();}
 },true);
+appRoot.addEventListener('input',e=>{if(e.target.matches('#loginForm [name="email"]'))state.loginEmail=e.target.value.trim();});
 boot().catch(err=>{console.error(err);$('#app').innerHTML=`<main class="login-shell"><div class="login-card"><div class="brand-mark">E</div><h1>No se pudo iniciar el portal</h1><p>${esc(err.message||'Revisa la configuración del servicio.')}</p><button class="btn" onclick="location.reload()">Volver a intentar</button></div></main>`;});
 
 
