@@ -48,6 +48,8 @@ function isMonthlyChargeV2(charge){return feeForChargeV2(charge)?.code==='MENSUA
 function enrollmentForStudentYearV2(studentId,yearId){return state.data.enrollments.find(e=>String(e.student_id)===String(studentId)&&Number(e.academic_year_id)===Number(yearId)&&enrollmentIsCurrent(e));}
 function studentIntakeYearIdV2(student){
  if(Number(student?.intake_academic_year_id))return Number(student.intake_academic_year_id);
+ const history=state.data.enrollments.filter(e=>String(e.student_id)===String(student?.id)).sort((a,b)=>Number(yearLabel(a.academic_year_id))-Number(yearLabel(b.academic_year_id)));
+ if(history.length)return Number(history[0].academic_year_id);
  const createdYear=String(student?.created_at||'').slice(0,4),createdYearRow=state.data.years.find(y=>String(y.label)===createdYear);
  return Number(createdYearRow?.id||defaultYearId());
 }
