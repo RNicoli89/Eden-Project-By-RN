@@ -25,6 +25,7 @@ async function boot(){
   state.currentUserEmail=session?.user?.email?.toLowerCase()||'';
   if(isAuthorizedEmail(session?.user?.email)){if(state.authFlow)renderPasswordSetup();else{await loadData();render();}} else {if(session)await supa.auth.signOut();renderLogin(state.authFlow?'El enlace ya no está activo. Solicita uno nuevo con “Olvidé mi contraseña”.':'');}
 }
+function friendlyAuthError(error){const message=String(error?.message||error||'No se pudo completar la acción.');if(/email rate limit exceeded/i.test(message))return 'Supabase limitó temporalmente el envío de correos. Espera un poco antes de volver a solicitarlo y revisa también correo no deseado.';return message;}
 function renderLogin(message=state.loginMessage||''){
   state.loginMessage=message;
   const email=state.loginEmail||OWNER_EMAIL;
@@ -179,14 +180,14 @@ appRoot.addEventListener('click',async e=>{
   if(a==='reset-password'){const email=$('#loginForm [name=email]').value.trim().toLowerCase();state.loginEmail=email;if(!isAuthorizedEmail(email))throw new Error('Escribe uno de los correos autorizados para enviar el enlace.');const {error}=await supa.auth.resetPasswordForEmail(email,{redirectTo:location.origin});if(error)throw error;renderLogin('Si la cuenta existe, enviamos un enlace de recuperación. Revisa también correo no deseado.');}
   if(a==='new-student')studentForm();if(a==='new-enrollment')enrollmentModalV2();if(a==='new-charge')newChargeModalV2();if(a==='payment')paymentModalV2(b.dataset.id||'');if(a==='detail')await studentDetailV2(b.dataset.id);if(a==='edit-student'){const id=b.dataset.id||state.activeStudent;closeModalV2();studentForm(id);}if(a==='receipt')receipt(b.dataset.id);if(a==='card')await studentCardV2(b.dataset.id);if(a==='delete-student')permanentDelete(b.dataset.id);if(a==='print'||a==='print-report'){window.print();}
   if(a==='save-settings'){await saveSettingsV2();}
- }catch(err){const message=err.message||'No se pudo completar la acción.';if($('#loginForm'))renderLogin(message);else toast(message,true);}
+ }catch(err){const message=friendlyAuthError(err);if($('#loginForm'))renderLogin(message);else toast(message,true);}
 });
 appRoot.addEventListener('submit',async e=>{
  const form=e.target;if(!form.matches('form'))return;e.preventDefault();const submit=$('button[type=submit]',form);if(submit){submit.disabled=true;submit.dataset.original=submit.textContent;submit.textContent='Guardando…';}
  try{if(form.id==='loginForm'){const email=new FormData(form).get('email').trim().toLowerCase();state.loginEmail=email;if(!isAuthorizedEmail(email))throw new Error('Este correo no tiene autorización para ingresar.');const {error}=await supa.auth.signInWithPassword({email,password:new FormData(form).get('password')});if(error)throw error;}
   if(form.id==='passwordSetupForm'){const fd=new FormData(form),password=String(fd.get('password')||''),confirmation=String(fd.get('confirmation')||'');if(password.length<8)throw new Error('La contraseña debe tener al menos 8 caracteres.');if(password!==confirmation)throw new Error('Las contraseñas no coinciden.');const {error}=await supa.auth.updateUser({password});if(error)throw error;state.authFlow='';history.replaceState(null,'',location.pathname+location.search);await loadData();render();toast('Contraseña guardada. Ya puedes usar el portal.');}
   if(form.id==='studentForm')await submitStudent(form);if(form.id==='enrollmentForm')await submitEnrollmentV2(form);if(form.id==='chargeForm')await submitChargeV2(form);if(form.id==='paymentForm')await submitPaymentV2(form);if(form.id==='deleteForm')await doDelete(form);
- }catch(err){const message=err.message||'Ocurrió un error al guardar.';if($('#loginForm'))renderLogin(message);else if($('#passwordSetupForm'))renderPasswordSetup(message);else toast(message,true);if(submit){submit.disabled=false;submit.textContent=submit.dataset.original||'Guardar';}}
+ }catch(err){const message=friendlyAuthError(err);if($('#loginForm'))renderLogin(message);else if($('#passwordSetupForm'))renderPasswordSetup(message);else toast(message,true);if(submit){submit.disabled=false;submit.textContent=submit.dataset.original||'Guardar';}}
 });
 appRoot.addEventListener('change',async e=>{
  const t=e.target;
